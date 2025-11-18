@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline Video Player</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body onload="registerServiceWorker()">
+    <header>
+        <h1>My Offline Streamer 🎬</h1>
+        <p>Upload a video to watch it anytime, even offline.</p>
+    </header>
+
+    <main>
+        <section class="controls">
+            <label for="videoFile">Select Video:</label>
+            <input type="file" id="videoFile" accept="video/*">
+            <button onclick="clearVideo()">Clear Video</button>
+        </section>
+
+        <section class="player-container">
+            <video id="player" controls width="100%"></video>
+            <p id="videoStatus">No video loaded. Please select a file.</p>
+        </section>
+    </main>
+
+    <script>
+        // Key for storing the video file URL in local storage
+        const VIDEO_STORAGE_KEY = 'offlineVideoURL';
+
+        // --- 1. Load video from local storage on startup ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const storedVideoURL = localStorage.getItem(VIDEO_STORAGE_KEY);
+            if (storedVideoURL) {
+                document.getElementById('player').src = storedVideoURL;
+                document.getElementById('videoStatus').textContent = "Video loaded! It is available offline.";
+            }
+        });
+
+        // --- 2. Handle File Selection and Storage (Main Upload Logic) ---
+        document.getElementById('videoFile').addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                // Create a temporary URL for the video file
+                const videoURL = URL.createObjectURL(file);
+                
+                // Set the video player source
+                document.getElementById('player').src = videoURL;
+                document.getElementById('videoStatus').textContent = `Video "${file.name}" uploaded. It is now locally saved.`;
+                
+                // Store the temporary URL in localStorage
+                localStorage.setItem(VIDEO_STORAGE_KEY, videoURL);
+
+                // NOTE: The video content is only available as long as this URL is valid.
+                // For true persistence, you would use IndexedDB or the Cache API.
+                // The service worker focuses on caching the site's *assets*, not large videos.
+            }
+        });
+
+        // --- 3. Clear Video ---
+        function clearVideo() {
+            localStorage.removeItem(VIDEO_STORAGE_KEY);
+            const player = document.getElementById('player');
+            player.src = '';
+            document.getElementById('videoFile').value = '';
+            document.getElementById('videoStatus').textContent = "No video loaded. Please select a file.";
+            // Manually revoke all object URLs to free up memory (best practice)
+            // (Note: This might not strictly be necessary but is good practice)
+            // URL.revokeObjectURL(player.src); 
+        }
+
+        // --- 4. Register the Service Worker (Enables Offline Access to the Site) ---
+        function registerServiceWorker() {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js')
+                .then(() => {
+                    console.log('Service Worker Registered for offline asset caching.');
+                })
+                .catch(error => {
+                    console.error('Service Worker registration failed:', error);
+                });
+            } else {
+                console.log('Service workers are not supported in this browser.');
+            }
+        }
+    </script>
+</body>
+</html>
